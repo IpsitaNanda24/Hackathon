@@ -1,0 +1,63 @@
+# Google Cloud Build configuration for A2A Weather Agent - Performance Optimized
+steps:
+  # Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/a2a-weather-agent:$BUILD_ID'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+      - '.'
+    timeout: 600s
+
+  # Push the Docker image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+
+  # Deploy to Cloud Run with performance optimizations
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'a2a-weather-agent'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+      - '--region'
+      - 'us-central1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--memory'
+      - '4Gi'                    # Increased memory for better performance
+      - '--cpu'
+      - '2'                      # Increased CPU allocation for faster processing
+      - '--timeout'
+      - '900s'                   # Increased timeout to handle complex queries
+      - '--concurrency'
+      - '10'                     # Lower concurrency for optimal per-request performance  
+      - '--max-instances'
+      - '10'                     # Increased max instances for better scaling
+      - '--min-instances'
+      - '2'                      # Keep 2 instances warm to avoid cold starts
+      - '--cpu-boost'            # Enable CPU boost for faster startup
+      - '--execution-environment'
+      - 'gen2'                   # Use 2nd generation execution environment
+      - '--set-env-vars'
+      - 'GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=us-central1,MODEL_NAME=gemini-2.0-flash-exp,MCP_SERVER_URL=http://localhost:8001,ENVIRONMENT=production,PYTHONUNBUFFERED=1'
+      - '--update-secrets'
+      - 'GOOGLE_API_KEY=google-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest,OPENWEATHER_API_KEY=openweather-api-key:latest,GNEWS_API_KEY=gnews-api-key:latest'
+
+# Store the Docker image in Container Registry
+images:
+  - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+
+# Build options - using default machine type for compatibility
+options:
+  logging: CLOUD_LOGGING_ONLY
+  
+# Timeout for the entire build
+timeout: 900s  # Reduced timeout as builds should be faster now

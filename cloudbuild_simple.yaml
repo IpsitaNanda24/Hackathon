@@ -1,0 +1,52 @@
+# Google Cloud Build configuration for A2A Weather Agent - Stable Version
+steps:
+  # Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+      - '.'
+    timeout: 600s
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'a2a-weather-agent'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+      - '--region'
+      - 'us-central1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--memory'
+      - '2Gi'
+      - '--cpu'
+      - '1'
+      - '--timeout'
+      - '900s'
+      - '--concurrency'
+      - '30'
+      - '--max-instances'
+      - '10'
+      - '--min-instances'
+      - '1'
+      - '--set-env-vars'
+      - 'GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=us-central1,MODEL_NAME=gemini-2.0-flash-exp,MCP_SERVER_URL=http://localhost:8001,ENVIRONMENT=production,PYTHONUNBUFFERED=1'
+      - '--update-secrets'
+      - 'GOOGLE_API_KEY=google-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest,OPENWEATHER_API_KEY=openweather-api-key:latest,GNEWS_API_KEY=gnews-api-key:latest'
+
+# Store the Docker image in Container Registry
+images:
+  - 'gcr.io/$PROJECT_ID/a2a-weather-agent:latest'
+
+# Build options
+options:
+  logging: CLOUD_LOGGING_ONLY
+  
+# Timeout for the entire build
+timeout: 900s
